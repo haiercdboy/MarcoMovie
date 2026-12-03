@@ -1,4 +1,4 @@
-"""Unit tests for prepare_platform.py pure-native macOS 14.0+ Runner generation."""
+"""Unit tests for prepare_platform.py pure-native macOS 13.0+ Runner generation."""
 from pathlib import Path
 import re
 import tempfile
@@ -339,12 +339,12 @@ class PrepareMacosRunnerTests(unittest.TestCase):
             self.assertIn("group.addTask { @MainActor in", first_app_delegate)
             self.assertIn("showPreferences", first_app_delegate)
 
-            # Verify macOS 14.0 Sonoma minimum deployment target everywhere
-            self.assertIn("platform :osx, '14.0'", first_podfile)
-            self.assertIn("MACOSX_DEPLOYMENT_TARGET = 14.0;", first_pbx)
+            # Verify macOS 13.0 Ventura minimum deployment target everywhere
+            self.assertIn("platform :osx, '13.0'", first_podfile)
+            self.assertIn("MACOSX_DEPLOYMENT_TARGET = 13.0;", first_pbx)
             self.assertNotIn("MACOSX_DEPLOYMENT_TARGET = 12.0;", first_pbx)
             self.assertNotIn("MACOSX_DEPLOYMENT_TARGET = 11.0;", first_pbx)
-            self.assertIn("<string>14.0</string>", (runner / "Info.plist").read_text(encoding="utf-8"))
+            self.assertIn("<string>13.0</string>", (runner / "Info.plist").read_text(encoding="utf-8"))
 
             # Verify libmpv v0.7.3 (pgssub) Podfile upgrade remains intact
             self.assertIn("v0.7.3", first_podfile)

@@ -1,6 +1,6 @@
-# Marco Movie — macOS 桌面端（100% 纯原生 macOS 14+ 独立工程）
+# Marco Movie — macOS 桌面端（100% 纯原生 macOS 13+ 独立工程）
 
-`macos/` 是 Marco Movie 的**独立 macOS 桌面端（macOS 14.0 Sonoma+，Apple Silicon & Intel Universal）**工程目录，与 `flutter/`（iOS / iPadOS / Windows / HarmonyOS）彻底解耦、各自独立演进与发版。
+`macos/` 是 Marco Movie 的**独立 macOS 桌面端（macOS 13.0 Ventura+，Apple Silicon & Intel Universal）**工程目录，与 `flutter/`（iOS / iPadOS / Windows / HarmonyOS）彻底解耦、各自独立演进与发版。
 
 ## 架构概览
 
