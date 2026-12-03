@@ -2598,8 +2598,8 @@ def main() -> None:
                     "  <string>Fonts</string>\n</dict>\n</plist>",
                 )
             text = re.sub(
-                r"(<key>LSMinimumSystemVersion</key>\s*<string>)(?:10|11|12|13)\.\d+(</string>)",
-                r"\g<1>14.0\g<2>",
+                r"(<key>LSMinimumSystemVersion</key>\s*<string>)(?:10|11|12|13|14)\.\d+(</string>)",
+                r"\g<1>13.0\g<2>",
                 text,
             )
             info_plist.write_text(text, encoding="utf-8")
@@ -2625,7 +2625,7 @@ def main() -> None:
         text = macos_podfile.read_text(encoding="utf-8")
         text = re.sub(
             r"#?\s*platform\s+:osx\s*,\s*'[^']+'",
-            "platform :osx, '14.0'",
+            "platform :osx, '13.0'",
             text,
         )
         mpv_upgrade_marker = "# MarcoMovie: upgrade media_kit macOS libmpv to v0.7.3 (enables FFmpeg pgssub Blu-ray PGS decoder)"
@@ -2666,7 +2666,7 @@ def main() -> None:
         text = macos_pbx.read_text(encoding="utf-8")
         text = re.sub(
             r"MACOSX_DEPLOYMENT_TARGET\s*=\s*[0-9.]+;",
-            "MACOSX_DEPLOYMENT_TARGET = 14.0;",
+            "MACOSX_DEPLOYMENT_TARGET = 13.0;",
             text,
         )
         text = _unregister_macos_swift_files_from_pbxproj(text)
