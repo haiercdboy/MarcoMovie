@@ -356,14 +356,70 @@ jobs:
           flutter config --enable-macos-desktop
           flutter create --platforms=macos --project-name=marco_movie .
           flutter pub get
+          # Harden media_kit XCFramework downloads against transient CDN resets
+          find macos/Flutter/ephemeral/.symlinks/plugins -path '*media_kit_libs_macos_video/macos/Makefile' -exec sed -i '' 's/curl /curl --retry 8 --retry-all-errors --retry-delay 2 /g' {} + 2>/dev/null || true
           python3 prepare_platform.py
           flutter analyze --no-fatal-infos --no-fatal-warnings
           cmake -S packages/quickjs_engine/native -B packages/quickjs_engine/native/build -DCMAKE_BUILD_TYPE=Release
           cmake --build packages/quickjs_engine/native/build --parallel 4
           flutter test -j 2
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('macos/Runner/MainFlutterWindow.swift')
+          s = p.read_text(encoding='utf-8')
+          before = s
+          # NSApp.activate() is macOS 14+; the classic API works on macOS 13 (deprecated but usable).
+          s = s.replace('NSApp.activate()', 'NSApp.activate(ignoringOtherApps: true)')
+          # scrollClipDisabled() is macOS 14+ SwiftUI; dropping it only restores default clipping.
+          s = re.sub(r'^\s*\.scrollClipDisabled\(\)\s*$\n?', '', s, flags=re.M)
+          # onChange(of:initial:_:) (two-parameter closure) is macOS 14+; use the classic
+          # single-parameter onChange(of:perform:) signature. The first parameter is always '_'.
+          lines = s.splitlines(keepends=True)
+          changed = 0
+          for i, line in enumerate(lines):
+              if '.onChange(' not in line:
+                  continue
+              for j in range(i, min(i + 8, len(lines))):
+                  m = re.search(r'\{\s*_,\s*(_|[A-Za-z_]\w*)\s+in', lines[j])
+                  if m:
+                      second = m.group(1)
+                      tail = '{ _ in' if second == '_' else '{ %s in' % second
+                      lines[j] = lines[j][:m.start()] + tail + lines[j][m.end():]
+                      changed += 1
+                      break
+          s = ''.join(lines)
+          # MTLDevice.architecture is macOS 14+; skip that probe on older systems.
+          old_arch = '''    let archName = device.architecture.name.trimmingCharacters(in: .whitespacesAndNewlines)
+              if archName.isEmpty || archName.caseInsensitiveCompare("unknown") == .orderedSame {
+                return false
+              }
+          '''
+          new_arch = '''    if #available(macOS 14.0, *) {
+                let archName = device.architecture.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if archName.isEmpty || archName.caseInsensitiveCompare("unknown") == .orderedSame {
+                  return false
+                }
+              }
+          '''
+          assert old_arch in s, 'MTLDevice.architecture block not found'
+          s = s.replace(old_arch, new_arch, 1)
+          p.write_text(s, encoding='utf-8')
+          print('macOS13 compat: activate=%d scrollClip=%d onChange=%d' % (
+              before.count('NSApp.activate()'),
+              len(re.findall(r'^\s*\.scrollClipDisabled\(\)\s*$', before, flags=re.M)),
+              changed))
+          PY
           VERSION=$(python3 -c "import json; print(json.load(open('edition-versions.json'))['macos']['versionName'])")
           BUILD_NUM=$(python3 -c "import json; print(json.load(open('edition-versions.json'))['macos']['buildNumber'])")
-          flutter build macos --release --build-name="$VERSION" --build-number="$BUILD_NUM"
+          build_ok=0
+          for attempt in 1 2 3; do
+            if flutter build macos --release --build-name="$VERSION" --build-number="$BUILD_NUM"; then build_ok=1; break; fi
+            echo "::warning::flutter build macos attempt $attempt failed; resetting pods and retrying"
+            rm -rf macos/Pods macos/Podfile.lock
+            sleep 5
+          done
+          test "$build_ok" = "1"
           APP=$(find "$PWD/build/macos/Build/Products/Release" -maxdepth 1 -name '*.app' -print -quit)
           python3 ../scripts/prepare_catpaw_runtime.py --platform macos --destination "$APP/Contents/Frameworks/node"
           # Sign ancillary files under Contents/Frameworks/node as subcomponents, keep node/bin/node signed
